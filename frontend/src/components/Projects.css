@@ -1,0 +1,256 @@
+
+.projects-page {
+  padding: 28px;
+  color: #1e293b;
+}
+
+.projects-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 28px;
+}
+
+.projects-header h1 {
+  font-size: 28px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.projects-header p {
+  color: #64748b;
+  font-size: 14px;
+}
+
+.add-project-btn {
+  background: #4f46e5;
+  color: white;
+  border: none;
+  padding: 12px 20px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.add-project-btn:hover {
+  background: #4338ca;
+}
+
+.projects-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  gap: 15px;
+}
+
+.projects-toolbar input {
+  width: 320px;
+  padding: 12px 15px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  outline: none;
+  font-size: 14px;
+}
+
+.projects-toolbar input:focus {
+  border-color: #6366f1;
+}
+
+.projects-toolbar span {
+  color: #64748b;
+  font-size: 14px;
+}
+
+.project-form-card {
+  background: white;
+  padding: 24px;
+  border-radius: 12px;
+  margin-bottom: 25px;
+  border: 1px solid #e2e8f0;
+}
+
+.project-form-card h2 {
+  font-size: 20px;
+  margin-bottom: 20px;
+}
+
+.project-form-card form {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 15px;
+}
+
+.project-form-card input,
+.project-form-card select,
+.project-form-card textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  outline: none;
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.project-form-card textarea {
+  min-height: 90px;
+  resize: vertical;
+  grid-column: 1 / -1;
+}
+
+.project-form-card label {
+  font-size: 13px;
+  color: #64748b;
+  align-self: center;
+}
+
+.project-form-card input:focus,
+.project-form-card select:focus,
+.project-form-card textarea:focus {
+  border-color: #6366f1;
+}
+
+.project-form-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 12px;
+}
+
+.project-form-actions button,
+.project-actions button {
+  padding: 9px 16px;
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.project-form-actions button:first-child {
+  background: #4f46e5;
+  color: white;
+}
+
+.project-form-actions button:last-child {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.projects-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 20px;
+}
+
+.project-card {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 22px;
+  transition: 0.2s ease;
+}
+
+.project-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
+}
+
+.project-info h3 {
+  font-size: 18px;
+  margin-bottom: 12px;
+}
+
+.project-info p {
+  color: #64748b;
+  font-size: 13px;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+
+.project-status {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.project-status.pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.project-status.in-progress {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.project-status.completed {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.project-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.project-actions button:first-child {
+  background: #e0e7ff;
+  color: #4338ca;
+}
+
+.project-actions button:last-child {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.empty-projects {
+  background: white;
+  padding: 50px 20px;
+  text-align: center;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+}
+
+.empty-projects p {
+  color: #64748b;
+  margin-top: 8px;
+}
+
+.projects-error {
+  background: #fee2e2;
+  color: #b91c1c;
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 15px;
+}
+
+@media (max-width: 600px) {
+  .projects-page {
+    padding: 16px;
+  }
+
+  .projects-header {
+    align-items: flex-start;
+    gap: 15px;
+    flex-direction: column;
+  }
+
+  .projects-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .projects-toolbar input {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .project-form-card form {
+    grid-template-columns: 1fr;
+  }
+}
