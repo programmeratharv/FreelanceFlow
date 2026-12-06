@@ -1,4 +1,5 @@
 
+
 import { useEffect, useMemo, useState } from "react";
 import API from "../api/axios";
 import "./Dashboard.css";
@@ -9,37 +10,66 @@ function Dashboard() {
   const [tasks, setTasks] = useState([]);
   const [invoices, setInvoices] = useState([]);
   const [timeEntries, setTimeEntries] = useState([]);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [sampleLoading, setSampleLoading] = useState(false);
+  const [sampleMessage, setSampleMessage] = useState("");
+
+  // Fetch dashboard data
+  const fetchDashboardData = async () => {
+    try {
+      setError("");
+
+      const results = await Promise.all([
+        API.get("/clients"),
+        API.get("/projects"),
+        API.get("/tasks"),
+        API.get("/invoices"),
+        API.get("/time"),
+      ]);
+
+      setClients(results[0].data);
+      setProjects(results[1].data);
+      setTasks(results[2].data);
+      setInvoices(results[3].data);
+      setTimeEntries(results[4].data);
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          "Unable to load dashboard analytics."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchDashboardData = async () => {
-      try {
-        const results = await Promise.all([
-          API.get("/clients"),
-          API.get("/projects"),
-          API.get("/tasks"),
-          API.get("/invoices"),
-          API.get("/time"),
-        ]);
-
-        setClients(results[0].data);
-        setProjects(results[1].data);
-        setTasks(results[2].data);
-        setInvoices(results[3].data);
-        setTimeEntries(results[4].data);
-      } catch (err) {
-        setError(
-          err.response?.data?.message ||
-          "Unable to load dashboard analytics."
-        );
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchDashboardData();
   }, []);
+
+  // Load sample data
+  const handleLoadSampleData = async () => {
+    try {
+      setSampleLoading(true);
+      setSampleMessage("");
+
+      const response = await API.post("/sample-data/load");
+
+      setSampleMessage(
+        response.data.message || "Sample data loaded successfully!"
+      );
+
+      await fetchDashboardData();
+    } catch (err) {
+      setSampleMessage(
+        err.response?.data?.message ||
+          "Unable to load sample data."
+      );
+    } finally {
+      setSampleLoading(false);
+    }
+  };
 
   const formatCurrency = (amount) =>
     new Intl.NumberFormat("en-IN", {
@@ -105,7 +135,11 @@ function Dashboard() {
         }
 
         const dueDate = new Date(task.dueDate);
-        return !Number.isNaN(dueDate.getTime()) && dueDate >= new Date(now.toDateString());
+
+        return (
+          !Number.isNaN(dueDate.getTime()) &&
+          dueDate >= new Date(now.toDateString())
+        );
       })
       .sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate))
       .slice(0, 5);
@@ -116,7 +150,8 @@ function Dashboard() {
       [...projects]
         .sort(
           (a, b) =>
-            new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+            new Date(b.createdAt || 0) -
+            new Date(a.createdAt || 0)
         )
         .slice(0, 5),
     [projects]
@@ -132,7 +167,9 @@ function Dashboard() {
 
       months.push({
         key: `${date.getFullYear()}-${date.getMonth()}`,
-        label: date.toLocaleDateString("en-IN", { month: "short" }),
+        label: date.toLocaleDateString("en-IN", {
+          month: "short",
+        }),
         amount: 0,
       });
     }
@@ -140,7 +177,9 @@ function Dashboard() {
     invoices
       .filter((invoice) => getStatus(invoice.status) === "paid")
       .forEach((invoice) => {
-        const date = new Date(invoice.issueDate || invoice.createdAt);
+        const date = new Date(
+          invoice.issueDate || invoice.createdAt
+        );
 
         if (Number.isNaN(date.getTime())) return;
 
@@ -173,7 +212,10 @@ function Dashboard() {
     },
     {
       label: "Other",
-      count: projects.length - activeProjects.length - completedProjects.length,
+      count:
+        projects.length -
+        activeProjects.length -
+        completedProjects.length,
       className: "other",
     },
   ];
@@ -194,7 +236,7 @@ function Dashboard() {
       <div className="dashboard-error">
         <h3>Unable to load dashboard</h3>
         <p>{error}</p>
-        <button onClick={() => window.location.reload()}>
+        <button onClick={fetchDashboardData}>
           Try Again
         </button>
       </div>
@@ -208,14 +250,39 @@ function Dashboard() {
           <h1>Business Overview</h1>
           <p>Here's how your freelance business is performing.</p>
         </div>
-        <span className="analytics-date">
-          {new Date().toLocaleDateString("en-IN", {
-            day: "numeric",
-            month: "long",
-            year: "numeric",
-          })}
-        </span>
+
+        <div className="analytics-header-actions">
+          <button
+            className="sample-data-btn"
+            onClick={handleLoadSampleData}
+            disabled={sampleLoading}
+          >
+            {sampleLoading
+              ? "Loading Sample Data..."
+              : "＋ Load Sample Data"}
+          </button>
+
+          <span className="analytics-date">
+            {new Date().toLocaleDateString("en-IN", {
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+            })}
+          </span>
+        </div>
       </div>
+
+      {sampleMessage && (
+        <div className="sample-data-message">
+          <span>{sampleMessage}</span>
+          <button
+            type="button"
+            onClick={() => setSampleMessage("")}
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       <section className="analytics-stats">
         <div className="analytics-stat-card purple">
@@ -260,7 +327,9 @@ function Dashboard() {
           <div className="analytics-progress">
             <div style={{ width: `${taskCompletion}%` }}></div>
           </div>
-          <small>{completedTasks.length} of {tasks.length} tasks completed</small>
+          <small>
+            {completedTasks.length} of {tasks.length} tasks completed
+          </small>
         </div>
       </section>
 
@@ -286,7 +355,13 @@ function Dashboard() {
                     title={formatCurrency(month.amount)}
                   ></div>
                 </div>
-                <strong>{month.amount ? formatCurrency(month.amount) : "—"}</strong>
+
+                <strong>
+                  {month.amount
+                    ? formatCurrency(month.amount)
+                    : "—"}
+                </strong>
+
                 <span>{month.label}</span>
               </div>
             ))}
@@ -335,18 +410,26 @@ function Dashboard() {
           </div>
 
           {recentProjects.length === 0 ? (
-            <div className="analytics-empty">No projects created yet.</div>
+            <div className="analytics-empty">
+              No projects created yet.
+            </div>
           ) : (
             <div className="analytics-list">
               {recentProjects.map((project) => (
                 <div className="analytics-list-item" key={project._id}>
                   <div className="analytics-list-icon">📂</div>
+
                   <div className="analytics-list-content">
                     <strong>{project.title}</strong>
-                    <span>{project.client?.name || "Client project"}</span>
+                    <span>
+                      {project.client?.name || "Client project"}
+                    </span>
                   </div>
+
                   <span
-                    className={`analytics-badge ${getStatus(project.status)}`}
+                    className={`analytics-badge ${getStatus(
+                      project.status
+                    )}`}
                   >
                     {project.status || "Unknown"}
                   </span>
@@ -365,23 +448,30 @@ function Dashboard() {
           </div>
 
           {upcomingTasks.length === 0 ? (
-            <div className="analytics-empty">No upcoming deadlines.</div>
+            <div className="analytics-empty">
+              No upcoming deadlines.
+            </div>
           ) : (
             <div className="analytics-list">
               {upcomingTasks.map((task) => (
                 <div className="analytics-list-item" key={task._id}>
                   <div className="analytics-list-icon">📅</div>
+
                   <div className="analytics-list-content">
                     <strong>{task.title}</strong>
                     <span>
                       {task.project?.title || "Project task"}
                     </span>
                   </div>
+
                   <span className="deadline-date">
-                    {new Date(task.dueDate).toLocaleDateString("en-IN", {
-                      day: "numeric",
-                      month: "short",
-                    })}
+                    {new Date(task.dueDate).toLocaleDateString(
+                      "en-IN",
+                      {
+                        day: "numeric",
+                        month: "short",
+                      }
+                    )}
                   </span>
                 </div>
               ))}

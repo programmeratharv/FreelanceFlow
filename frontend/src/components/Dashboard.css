@@ -439,3 +439,53 @@
     font-size: 9px;
   }
 }
+
+
+.analytics-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sample-data-btn {
+  background: #6254d9;
+  color: white;
+  border: none;
+  padding: 11px 18px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.sample-data-btn:hover {
+  background: #4e40c5;
+}
+
+.sample-data-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.sample-data-message {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  background: #eeebff;
+  color: #5141b5;
+  padding: 13px 16px;
+  border-radius: 9px;
+  margin-bottom: 18px;
+  font-size: 13px;
+}
+
+.sample-data-message button {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}

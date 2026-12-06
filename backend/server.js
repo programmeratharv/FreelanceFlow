@@ -14,6 +14,7 @@ const projectRoutes = require("./routes/projectRoutes");
 const taskRoutes = require("./routes/taskRoutes");
 const timeRoutes = require("./routes/timeRoutes");
 const invoiceRoutes = require("./routes/invoiceRoutes");
+const sampleDataRoutes = require("./routes/sampleDataRoutes");
 
 app.use(cors());
 app.use(express.json());
@@ -33,6 +34,7 @@ app.use("/api/tasks", protect, taskRoutes);
 app.use("/api/time", protect, timeRoutes);
 
 app.use("/api/invoices", protect, invoiceRoutes);
+app.use("/api/sample-data", protect, sampleDataRoutes);
 
 const startServer = async () => {
   try {

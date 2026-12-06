@@ -76,6 +76,14 @@ const invoiceSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+
+    timeEntries: [
+  {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "TimeEntry",
+  },
+],
+
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

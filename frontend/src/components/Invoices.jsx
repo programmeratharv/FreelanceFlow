@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import API from "../api/axios";
 import "./Invoices.css";
+import generateInvoicePDF from "../utils/generateInvoicePDF";
 
 function Invoices() {
   const [invoices, setInvoices] = useState([]);
@@ -29,6 +30,18 @@ function Invoices() {
   const [form, setForm] = useState(initialForm);
   const [editingId, setEditingId] = useState(null);
   const [showForm, setShowForm] = useState(false);
+  const [showTimeInvoiceForm, setShowTimeInvoiceForm] = useState(false);
+const [generatingTimeInvoice, setGeneratingTimeInvoice] = useState(false);
+
+const [timeInvoiceForm, setTimeInvoiceForm] = useState({
+  client: "",
+  startDate: new Date().toISOString().slice(0, 10),
+  endDate: new Date().toISOString().slice(0, 10),
+  dueDate: new Date(Date.now() + 7 * 86400000)
+    .toISOString()
+    .slice(0, 10),
+  taxRate: 18,
+});
 
   const loadData = async () => {
     try {
@@ -215,6 +228,42 @@ function Invoices() {
     }
   };
 
+  const generateFromTimeEntries = async (event) => {
+  event.preventDefault();
+
+  if (!timeInvoiceForm.client) {
+    setMessage("Please select a client.");
+    return;
+  }
+
+  if (timeInvoiceForm.endDate < timeInvoiceForm.startDate) {
+    setMessage("End date cannot be before start date.");
+    return;
+  }
+
+  try {
+    setGeneratingTimeInvoice(true);
+    const response = await API.post(
+      "/invoices/from-time-entries",
+      timeInvoiceForm
+    );
+
+    setMessage(
+      `${response.data.message} Invoice: ${response.data.invoice.invoiceNumber}`
+    );
+
+    setShowTimeInvoiceForm(false);
+    await loadData();
+  } catch (error) {
+    setMessage(
+      error.response?.data?.message ||
+        "Unable to generate invoice from time entries."
+    );
+  } finally {
+    setGeneratingTimeInvoice(false);
+  }
+};
+
   const deleteInvoice = async (id) => {
     if (!window.confirm("Are you sure you want to delete this invoice?")) {
       return;
@@ -230,6 +279,25 @@ function Invoices() {
       );
     }
   };
+const downloadInvoicePDF = async (id) => {
+  try {
+    setMessage("Checking Pro subscription...");
+
+    const response = await API.get(
+      `/invoices/${id}/pdf-access`
+    );
+
+    generateInvoicePDF(response.data);
+
+    setMessage("Invoice PDF downloaded successfully!");
+  } catch (error) {
+    setMessage(
+      error.response?.data?.message ||
+        "Unable to download invoice PDF."
+    );
+  }
+};
+
 
   const changeStatus = async (invoice, status) => {
     try {
@@ -281,9 +349,21 @@ function Invoices() {
           <p>Create, manage and track your client payments.</p>
         </div>
 
-        <button className="create-invoice-btn" onClick={openCreateForm}>
-          + Create Invoice
-        </button>
+        <div className="invoice-header-actions">
+  <button
+    className="time-invoice-btn"
+    onClick={() => {
+      setShowForm(false);
+      setShowTimeInvoiceForm((previous) => !previous);
+    }}
+  >
+    Generate from Time Logs
+  </button>
+
+  <button className="create-invoice-btn" onClick={openCreateForm}>
+    + Create Invoice
+  </button>
+</div>
       </div>
 
       {message && (
@@ -318,6 +398,133 @@ function Invoices() {
           <small className="invoice-red">Past due date</small>
         </div>
       </div>
+
+
+{showTimeInvoiceForm && (
+  <div className="invoice-card invoice-form-card">
+    <div className="invoice-form-heading">
+      <div>
+        <h2>Generate Invoice from Time Logs</h2>
+        <p>Automatically bill completed, unbilled hours.</p>
+      </div>
+      <button
+        type="button"
+        className="invoice-close-btn"
+        onClick={() => setShowTimeInvoiceForm(false)}
+      >
+        ×
+      </button>
+    </div>
+
+    <form onSubmit={generateFromTimeEntries}>
+      <div className="invoice-form-grid">
+        <div className="invoice-field">
+          <label>Client *</label>
+          <select
+            value={timeInvoiceForm.client}
+            onChange={(e) =>
+              setTimeInvoiceForm((prev) => ({
+                ...prev,
+                client: e.target.value,
+              }))
+            }
+            required
+          >
+            <option value="">Select Client</option>
+            {clients.map((client) => (
+              <option key={client._id} value={client._id}>
+                {client.name} — ₹{client.hourlyRate || 0}/hour
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="invoice-field">
+          <label>Start Date *</label>
+          <input
+            type="date"
+            value={timeInvoiceForm.startDate}
+            onChange={(e) =>
+              setTimeInvoiceForm((prev) => ({
+                ...prev,
+                startDate: e.target.value,
+              }))
+            }
+            required
+          />
+        </div>
+
+        <div className="invoice-field">
+          <label>End Date *</label>
+          <input
+            type="date"
+            value={timeInvoiceForm.endDate}
+            onChange={(e) =>
+              setTimeInvoiceForm((prev) => ({
+                ...prev,
+                endDate: e.target.value,
+              }))
+            }
+            required
+          />
+        </div>
+
+        <div className="invoice-field">
+          <label>Payment Due Date *</label>
+          <input
+            type="date"
+            value={timeInvoiceForm.dueDate}
+            onChange={(e) =>
+              setTimeInvoiceForm((prev) => ({
+                ...prev,
+                dueDate: e.target.value,
+              }))
+            }
+            required
+          />
+        </div>
+
+        <div className="invoice-field">
+          <label>Tax Rate (%)</label>
+          <input
+            type="number"
+            min="0"
+            max="100"
+            step="0.01"
+            value={timeInvoiceForm.taxRate}
+            onChange={(e) =>
+              setTimeInvoiceForm((prev) => ({
+                ...prev,
+                taxRate: e.target.value,
+              }))
+            }
+          />
+        </div>
+      </div>
+
+      <div className="invoice-form-actions">
+        <button
+          type="button"
+          className="invoice-cancel-btn"
+          onClick={() => setShowTimeInvoiceForm(false)}
+        >
+          Cancel
+        </button>
+
+        <button
+          type="submit"
+          className="invoice-save-btn"
+          disabled={generatingTimeInvoice}
+        >
+          {generatingTimeInvoice
+            ? "Generating..."
+            : "Generate Invoice"}
+        </button>
+      </div>
+    </form>
+  </div>
+)}
+
 
       {showForm && (
         <div className="invoice-card invoice-form-card">
@@ -641,6 +848,15 @@ function Invoices() {
                         >
                           Delete
                         </button>
+
+                        <button
+  className="invoice-download-btn"
+  onClick={() => downloadInvoicePDF(invoice._id)}
+>
+  Download PDF
+</button>
+
+
                       </div>
                     </td>
                   </tr>

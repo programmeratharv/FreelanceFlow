@@ -313,6 +313,48 @@ function Projects() {
                   Budget: ₹{Number(project.budget || 0).toLocaleString("en-IN")}
                 </p>
 
+
+<p>
+  Tracked Time: {Number(project.trackedHours || 0).toFixed(2)} hours
+</p>
+
+<p>
+  Hourly Rate: ₹
+  {Number(project.hourlyRate || 0).toLocaleString("en-IN")}/hour
+</p>
+
+<p>
+  Budget Used: ₹
+  {Number(project.budgetUsed || 0).toLocaleString("en-IN")}
+</p>
+
+<p>
+  Remaining Budget: ₹
+  {Number(project.remainingBudget || 0).toLocaleString("en-IN")}
+</p>
+
+<div className="budget-progress-section">
+  <div className="budget-progress-label">
+    <strong>Budget Utilization</strong>
+    <span>
+      {Number(project.budgetUtilization || 0).toFixed(1)}%
+    </span>
+  </div>
+
+  <div className="budget-progress-track">
+    <div
+      className="budget-progress-fill"
+      style={{
+        width: `${Math.min(
+          Math.max(Number(project.budgetUtilization || 0), 0),
+          100
+        )}%`,
+      }}
+    />
+  </div>
+</div>
+
+
                 <p>
                   Start: {project.startDate
                     ? new Date(project.startDate).toLocaleDateString()

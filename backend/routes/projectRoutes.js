@@ -1,20 +1,85 @@
 
 const express = require("express");
+const mongoose = require("mongoose");
 const router = express.Router();
 
 const Project = require("../models/Project");
 const Client = require("../models/Client");
+const TimeEntry = require("../models/TimeEntry");
 
-// GET: Fetch all projects
+// Calculate budget usage from completed time entries
+const addBudgetMetrics = async (projects, userId) => {
+  const timeTotals = await TimeEntry.aggregate([
+    {
+      $match: {
+        user: new mongoose.Types.ObjectId(userId),
+        endTime: { $ne: null },
+        duration: { $gt: 0 },
+      },
+    },
+    {
+      $group: {
+        _id: "$project",
+        totalSeconds: { $sum: "$duration" },
+      },
+    },
+  ]);
+
+  const totalsMap = new Map(
+    timeTotals.map((item) => [
+      item._id.toString(),
+      item.totalSeconds,
+    ])
+  );
+
+  return projects.map((project) => {
+    const data = project.toObject();
+
+    const totalSeconds =
+      totalsMap.get(project._id.toString()) || 0;
+
+    const trackedHours = totalSeconds / 3600;
+    const hourlyRate = Number(project.client?.hourlyRate || 0);
+    const budget = Number(project.budget || 0);
+
+    const budgetUsed =
+      Math.round(trackedHours * hourlyRate * 100) / 100;
+
+    const remainingBudget =
+      Math.round((budget - budgetUsed) * 100) / 100;
+
+    const budgetUtilization =
+      budget > 0
+        ? Math.round((budgetUsed / budget) * 10000) / 100
+        : 0;
+
+    return {
+      ...data,
+      trackedSeconds: totalSeconds,
+      trackedHours: Math.round(trackedHours * 100) / 100,
+      hourlyRate,
+      budgetUsed,
+      remainingBudget,
+      budgetUtilization,
+    };
+  });
+};
+
+// GET: Fetch all projects with budget metrics
 router.get("/", async (req, res) => {
   try {
     const projects = await Project.find({
       user: req.user.id,
     })
-      .populate("client", "name company")
+      .populate("client", "name company hourlyRate")
       .sort({ createdAt: -1 });
 
-    res.status(200).json(projects);
+    const projectsWithMetrics = await addBudgetMetrics(
+      projects,
+      req.user.id
+    );
+
+    res.status(200).json(projectsWithMetrics);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -55,10 +120,17 @@ router.post("/", async (req, res) => {
       user: req.user.id,
     });
 
-    const populatedProject = await Project.findById(project._id)
-      .populate("client", "name company");
+    const populatedProject = await Project.findOne({
+      _id: project._id,
+      user: req.user.id,
+    }).populate("client", "name company hourlyRate");
 
-    res.status(201).json(populatedProject);
+    const [projectWithMetrics] = await addBudgetMetrics(
+      [populatedProject],
+      req.user.id
+    );
+
+    res.status(201).json(projectWithMetrics);
   } catch (error) {
     res.status(400).json({ message: error.message });
   }
@@ -76,6 +148,12 @@ router.put("/:id", async (req, res) => {
       dueDate,
       budget,
     } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        message: "Invalid project ID",
+      });
+    }
 
     if (client) {
       const existingClient = await Client.findOne({
@@ -108,7 +186,7 @@ router.put("/:id", async (req, res) => {
         new: true,
         runValidators: true,
       }
-    ).populate("client", "name company");
+    ).populate("client", "name company hourlyRate");
 
     if (!project) {
       return res.status(404).json({
@@ -116,7 +194,12 @@ router.put("/:id", async (req, res) => {
       });
     }
 
-    res.status(200).json(project);
+    const [projectWithMetrics] = await addBudgetMetrics(
+      [project],
+      req.user.id
+    );
+
+    res.status(200).json(projectWithMetrics);
   } catch (error) {
     res.status(400).json({ message: error.message });
   }
@@ -125,6 +208,12 @@ router.put("/:id", async (req, res) => {
 // DELETE: Delete a project
 router.delete("/:id", async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        message: "Invalid project ID",
+      });
+    }
+
     const project = await Project.findOneAndDelete({
       _id: req.params.id,
       user: req.user.id,

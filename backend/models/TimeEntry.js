@@ -37,6 +37,17 @@ const timeEntrySchema = new mongoose.Schema(
       min: 0,
     },
 
+    isBilled: {
+  type: Boolean,
+  default: false,
+},
+
+billedInvoice: {
+  type: mongoose.Schema.Types.ObjectId,
+  ref: "Invoice",
+  default: null,
+},
+
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

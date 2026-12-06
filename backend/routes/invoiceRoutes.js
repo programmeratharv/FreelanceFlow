@@ -5,6 +5,8 @@ const mongoose = require("mongoose");
 const Invoice = require("../models/Invoice");
 const Client = require("../models/Client");
 const Project = require("../models/Project");
+const TimeEntry = require("../models/TimeEntry");
+const User = require("../models/User");
 
 const router = express.Router();
 
@@ -47,6 +49,54 @@ router.get("/", async (req, res) => {
   }
 });
 
+
+// PRO-ONLY: Authorize PDF invoice download
+router.get("/:id/pdf-access", async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        message: "Invalid invoice ID.",
+      });
+    }
+
+    const user = await User.findById(req.user.id).select("plan");
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found.",
+      });
+    }
+
+    if (user.plan !== "pro") {
+      return res.status(403).json({
+        code: "PRO_PLAN_REQUIRED",
+        message:
+          "PDF invoice downloads are available only on the Pro plan. Upgrade to Pro to unlock this feature.",
+      });
+    }
+
+    const invoice = await Invoice.findOne({
+      _id: req.params.id,
+      user: req.user.id,
+    })
+      .populate("client", "name company email phone address")
+      .populate("project", "title");
+
+    if (!invoice) {
+      return res.status(404).json({
+        message: "Invoice not found.",
+      });
+    }
+
+    res.status(200).json(invoice);
+  } catch (error) {
+    res.status(500).json({
+      message: error.message,
+    });
+  }
+});
+
+
 // GET single invoice
 router.get("/:id", async (req, res) => {
   try {
@@ -58,7 +108,7 @@ router.get("/:id", async (req, res) => {
       _id: req.params.id,
       user: req.user.id,
     })
-      .populate("client", "name company email")
+      .populate("client", "name company email phone address")
       .populate("project", "title");
 
     if (!invoice) {
@@ -70,6 +120,204 @@ router.get("/:id", async (req, res) => {
     res.status(500).json({ message: error.message });
   }
 });
+
+
+// CREATE INVOICE FROM UNBILLED TIME ENTRIES
+router.post("/from-time-entries", async (req, res) => {
+  try {
+    const { client, startDate, endDate, dueDate, taxRate = 18 } = req.body;
+
+    if (
+      !mongoose.isValidObjectId(client) ||
+      !startDate ||
+      !endDate ||
+      !dueDate
+    ) {
+      return res.status(400).json({
+        message: "Client, date range and due date are required.",
+      });
+    }
+
+    const clientDoc = await Client.findOne({
+      _id: client,
+      user: req.user.id,
+    });
+
+    if (!clientDoc) {
+      return res.status(404).json({ message: "Client not found." });
+    }
+
+    const hourlyRate = Number(clientDoc.hourlyRate || 0);
+
+    if (hourlyRate <= 0) {
+      return res.status(400).json({
+        message: "Please set this client's hourly rate before invoicing.",
+      });
+    }
+
+    const start = new Date(`${startDate}T00:00:00.000Z`);
+    const end = new Date(`${endDate}T00:00:00.000Z`);
+    const due = new Date(`${dueDate}T00:00:00.000Z`);
+    const issue = new Date();
+
+    if (
+      Number.isNaN(start.getTime()) ||
+      Number.isNaN(end.getTime()) ||
+      Number.isNaN(due.getTime()) ||
+      end < start ||
+      due < issue
+    ) {
+      return res.status(400).json({
+        message: "Please provide a valid date range and due date.",
+      });
+    }
+
+    const endExclusive = new Date(end);
+    endExclusive.setUTCDate(endExclusive.getUTCDate() + 1);
+
+    const clientProjects = await Project.find({
+      client,
+      user: req.user.id,
+    }).select("_id title");
+
+    const projectIds = clientProjects.map((project) => project._id);
+
+    if (!projectIds.length) {
+      return res.status(400).json({
+        message: "This client has no projects to bill.",
+      });
+    }
+
+    const entries = await TimeEntry.find({
+      user: req.user.id,
+      project: { $in: projectIds },
+      startTime: { $gte: start, $lt: endExclusive },
+      endTime: { $ne: null },
+      duration: { $gt: 0 },
+      isBilled: { $ne: true },
+    }).populate("project", "title");
+
+    if (!entries.length) {
+      return res.status(400).json({
+        message: "No unbilled time entries found for this date range.",
+      });
+    }
+
+    // Group time entries project-wise
+    const grouped = {};
+
+    for (const entry of entries) {
+      const projectId = entry.project._id.toString();
+
+      if (!grouped[projectId]) {
+        grouped[projectId] = {
+          project: entry.project._id,
+          title: entry.project.title,
+          seconds: 0,
+          count: 0,
+        };
+      }
+
+      grouped[projectId].seconds += entry.duration;
+      grouped[projectId].count += 1;
+    }
+
+    const items = Object.values(grouped).map((group) => {
+      const hours = Math.round((group.seconds / 3600) * 100) / 100;
+
+      return {
+        description: `Time tracking - ${group.title} (${group.count} entries)`,
+        quantity: hours,
+        rate: hourlyRate,
+      };
+    });
+
+    const cleanTaxRate = Number(taxRate);
+
+    if (
+      !Number.isFinite(cleanTaxRate) ||
+      cleanTaxRate < 0 ||
+      cleanTaxRate > 100
+    ) {
+      return res.status(400).json({ message: "Invalid tax rate." });
+    }
+
+    const totals = calculateTotals(items, cleanTaxRate);
+    const invoiceNumber = `INV-TIME-${Date.now()}`;
+
+    const invoice = await Invoice.create({
+      invoiceNumber,
+      client,
+      project:
+  Object.keys(grouped).length === 1
+    ? Object.values(grouped)[0].project
+    : null,
+      items: items.map(({ description, quantity, rate }) => ({
+        description,
+        quantity,
+        rate,
+      })),
+      timeEntries: entries.map((entry) => entry._id),
+      issueDate: issue,
+      dueDate: due,
+      taxRate: cleanTaxRate,
+      ...totals,
+      status: "Pending",
+      notes: `Automatically generated from ${entries.length} unbilled time entries.`,
+      user: req.user.id,
+    });
+
+    // Claim entries only if they are still unbilled.
+    const claim = await TimeEntry.updateMany(
+      {
+        _id: { $in: entries.map((entry) => entry._id) },
+        user: req.user.id,
+        isBilled: { $ne: true },
+      },
+      {
+        $set: {
+          isBilled: true,
+          billedInvoice: invoice._id,
+        },
+      }
+    );
+
+    if (claim.modifiedCount !== entries.length) {
+      await Invoice.deleteOne({
+        _id: invoice._id,
+        user: req.user.id,
+      });
+
+      // Restore any entries claimed by this request.
+      await TimeEntry.updateMany(
+        {
+          _id: { $in: entries.map((entry) => entry._id) },
+          user: req.user.id,
+          billedInvoice: invoice._id,
+        },
+        {
+          $set: {
+            isBilled: false,
+            billedInvoice: null,
+          },
+        }
+      );
+
+      return res.status(409).json({
+        message: "Some time entries were already billed. Please try again.",
+      });
+    }
+
+    res.status(201).json({
+      message: "Invoice generated and time entries marked as billed.",
+      invoice,
+      billedEntries: entries.length,
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
 
 // CREATE invoice
 router.post("/", async (req, res) => {

@@ -17,9 +17,9 @@ function Clients() {
     phone: "",
     company: "",
     address: "",
+    hourlyRate: 0,
   });
 
-  // Fetch all clients
   const fetchClients = async () => {
     try {
       setLoading(true);
@@ -52,7 +52,6 @@ function Clients() {
     });
   };
 
-  // Reset form
   const resetForm = () => {
     setFormData({
       name: "",
@@ -60,28 +59,33 @@ function Clients() {
       phone: "",
       company: "",
       address: "",
+      hourlyRate: 0,
     });
 
     setEditingClient(null);
     setShowForm(false);
   };
 
-  // Add or update client
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     try {
+      const payload = {
+        ...formData,
+        hourlyRate: Number(formData.hourlyRate),
+      };
+
       if (editingClient) {
         await API.put(
           `/clients/${editingClient._id}`,
-          formData
+          payload
         );
       } else {
-        await API.post("/clients", formData);
+        await API.post("/clients", payload);
       }
 
       resetForm();
-      fetchClients();
+      await fetchClients();
     } catch (err) {
       setError(
         err.response?.data?.message || "Failed to save client."
@@ -89,7 +93,6 @@ function Clients() {
     }
   };
 
-  // Edit client
   const handleEdit = (client) => {
     setEditingClient(client);
 
@@ -99,12 +102,12 @@ function Clients() {
       phone: client.phone || "",
       company: client.company || "",
       address: client.address || "",
+      hourlyRate: client.hourlyRate ?? 0,
     });
 
     setShowForm(true);
   };
 
-  // Delete client
   const handleDelete = async (id) => {
     const confirmed = window.confirm(
       "Are you sure you want to delete this client?"
@@ -114,7 +117,7 @@ function Clients() {
 
     try {
       await API.delete(`/clients/${id}`);
-      fetchClients();
+      await fetchClients();
     } catch (err) {
       setError(
         err.response?.data?.message || "Failed to delete client."
@@ -122,7 +125,6 @@ function Clients() {
     }
   };
 
-  // Search clients
   const filteredClients = clients.filter((client) =>
     [
       client.name,
@@ -213,6 +215,18 @@ function Clients() {
               onChange={handleChange}
             />
 
+            {/* HOURLY RATE FIELD */}
+            <input
+              name="hourlyRate"
+              type="number"
+              placeholder="Hourly Rate (₹)"
+              min="0"
+              step="0.01"
+              value={formData.hourlyRate}
+              onChange={handleChange}
+              required
+            />
+
             <div className="form-actions">
               <button type="submit">
                 {editingClient ? "Update Client" : "Save Client"}
@@ -243,6 +257,12 @@ function Clients() {
                 <p>{client.email}</p>
                 <p>{client.phone || "No phone number"}</p>
                 <p>{client.address || "No address"}</p>
+
+                <p className="client-hourly-rate">
+                  Hourly Rate: ₹
+                  {Number(client.hourlyRate || 0).toLocaleString("en-IN")}
+                  /hour
+                </p>
               </div>
 
               <div className="client-actions">
